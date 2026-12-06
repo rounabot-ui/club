@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>نادي الخطابة والتواصل</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f5f5f5;--mute:#9a9a9a;--line:#262626;--yellow:#f2c230;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+main{max-width:640px;margin:0 auto;padding:0 16px 48px}
+#logo{display:block;width:min(100%,420px);height:auto;margin:16px auto 8px}
+body.in #logo{width:140px;margin:8px auto 0}
+h2{margin:0}h3{font-size:1rem;margin:16px 0 6px;color:var(--mute)}
+button,input,select{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:#111;color:var(--ink);padding:8px 12px}
+input,select{width:100%}button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.login{display:grid;gap:12px;max-width:340px;margin:12px auto;text-align:center}
+.login input{text-align:center;letter-spacing:.15em;font-size:1.3rem;text-transform:uppercase}
+.go,.send button,.add button{background:var(--yellow);color:#000;font-weight:800;border:0}
+.err{color:#ff7b72;text-align:center;margin:0}.mute{color:var(--mute)}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-top:8px}.mini{min-height:36px;padding:4px 12px;color:var(--mute)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.tabs button{border:2px solid var(--c)}.tabs button[aria-pressed=true]{background:var(--c);color:#000;font-weight:800}
+.banner{margin-top:16px;border-radius:10px;padding:20px 16px;text-align:center;background:var(--bg);color:var(--fg);border:2px solid var(--ac)}
+.banner h2{font-size:2.6rem;font-weight:800;line-height:1.2}.banner small{display:block;opacity:.8}
+.code{display:inline-grid;place-items:center;min-width:76px;height:76px;padding:0 10px;border-radius:50%;border:3px solid var(--ac);font-weight:800;font-size:1.3rem;letter-spacing:.05em;margin-bottom:6px}
+.lead{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.lead div{border:1px solid var(--ac);border-radius:8px;padding:6px;font-weight:800;font-size:1.1rem}
+.mem{margin:8px 0;font-weight:600}
+.panel{border:1px solid var(--line);border-radius:8px;padding:14px;margin-top:14px}
+.big{font-size:3.2rem;font-weight:800;line-height:1.1;text-align:center}.big span{font-size:1rem;font-weight:400;color:var(--mute)}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin:10px 0}
+.trio small,.stand>small{color:var(--mute);display:block;font-size:.8rem}.trio b{font-size:1.1rem}
+.rule{display:grid;grid-template-columns:1fr auto auto auto auto;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.rule small{color:var(--mute)}.rule button{min-width:44px;font-size:1.2rem}.rule b{min-width:1.5em;text-align:center}
+.rep{list-style:none;padding:0;margin:0}.rep li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
+.up{color:#5ee08a}.dn{color:#ff7b72}
+.msgs{height:280px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px;background:#0a0a0a}
+.m{max-width:85%;background:#161616;border-radius:8px;padding:6px 10px;align-self:flex-start;overflow-wrap:anywhere}
+.m.mine{align-self:flex-end;background:#1d2a3d}.m small{display:block;color:var(--mute);font-size:.75rem}.m small.adm{color:var(--yellow)}
+.send,.add{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.add select{grid-column:1/-1}
+.row{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.row span{flex:1}.row small{color:var(--mute)}
+code{direction:ltr;color:var(--yellow)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+</style></head><body><main>
+<header><img id="logo" src="logo.jpg" alt="نادي الخطابة والتواصل"></header>
+<section id="app"><p class="err mute">كنحملو…</p></section>
+</main>
+<script>
+const app=document.getElementById('app');
+function el(t,p={},...k){const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a.startsWith('on'))e[a]=v;else e.setAttribute(a,v)}k.flat().forEach(x=>e.append(x));return e}
+async function api(u,o){const r=await fetch(u,o?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}:undefined);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'خطأ'),{status:r.status});return j}
+let S,sel,sid,es,chatBox,chatList,chatHouse;
+function loginView(msg){document.body.classList.remove('in');chatBox=null;
+ const inp=el('input',{id:'id',autocomplete:'off',dir:'ltr',placeholder:'XXXX-XXXX',maxlength:'20'}),err=el('p',{class:'err',role:'alert'},msg||'');
+ app.replaceChildren(el('form',{class:'login',onsubmit:async e=>{e.preventDefault();err.textContent='';try{await api('/api/login',{id:inp.value});await boot()}catch(x){err.textContent=x.message}}},el('label',{for:'id'},'دخل الـ ID ديالك'),inp,el('button',{class:'go'},'دخول'),err))}
+async function boot(){try{S=await api('/api/me')}catch(e){return loginView()}
+ document.body.classList.add('in');sel=S.user.role==='admin'?S.houses[0].k:S.user.house;sid=S.sessions[0]&&S.sessions[0].id;
+ es&&es.close();es=new EventSource('/api/stream');es.onmessage=e=>e.data==='chat'?loadChat():refresh();render()}
+async function refresh(){try{S=await api('/api/me');if(!S.sessions.find(s=>s.id===sid))sid=S.sessions[0]&&S.sessions[0].id;render()}catch(e){}}
+function ensureChat(){const h=S.user.role==='admin'?sel:S.user.house;if(chatBox&&chatHouse===h)return chatBox;chatHouse=h;
+ chatList=el('div',{class:'msgs',role:'log'});const inp=el('input',{placeholder:'اكتب رسالة…',maxlength:'500','aria-label':'رسالة'});
+ chatBox=el('section',{class:'panel'},el('h3',{style:'margin-top:0'},'الشات'),chatList,el('form',{class:'send',onsubmit:async e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';try{await api('/api/chat',{house:h,text:t});loadChat()}catch(x){inp.value=t}}},inp,el('button',{},'إرسال')));loadChat();return chatBox}
+async function loadChat(){if(!chatList)return;try{const m=await api('/api/chat?house='+chatHouse);
+ chatList.replaceChildren(...m.map(x=>el('div',{class:'m'+(x.name===S.user.name?' mine':'')},el('small',{class:x.role==='admin'?'adm':''},x.name+' · '+new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),el('span',{},x.text))));chatList.scrollTop=chatList.scrollHeight}catch(e){}}
+const stat=(l,v)=>el('div',{},el('small',{},l),el('b',{},String(v)));
+function banner(h){return el('div',{class:'banner',style:`--bg:${h.bg};--fg:${h.fg};--ac:${h.ac}`},el('div',{class:'code'},h.code),el('small',{},'بيت'),el('h2',{},h.n),
+ el('div',{class:'lead'},el('div',{},el('small',{},'الرئيس'),h.pres),el('div',{},el('small',{},'النائب'),h.vice)),el('p',{class:'mem'},h.m.join(' · ')),el('small',{},'تأسس في '+h.founded))}
+function standing(h){const s=h.st;return el('div',{class:'panel stand'},el('div',{class:'big'},String(s.total),el('span',{},' نقطة')),
+ el('div',{class:'trio'},stat('رصيد الروح',s.esprit),stat('الإنجاز المحسوب',s.counted+' / '+s.reussite),stat('الانضباط',s.disc+' / 10')),el('small',{},'الإنجاز كيتحسب كاملاً غير للبيت المنضبط.'))}
+function report(h){const s=S.sessions.find(x=>x.scores[h.k]);if(!s)return el('p',{class:'mute'},'ما كاينة حتى جلسة مسجلة بعد.');
+ const e=s.scores[h.k],all=Object.values(S.rules).flat(),ded=S.rules.D.reduce((a,r)=>a+(e[r[0]]||0)*r[2],0);
+ const items=all.filter(r=>e[r[0]]).map(r=>{const d=S.rules.D.includes(r);return el('li',{},el('span',{},r[1]+(e[r[0]]>1?' ×'+e[r[0]]:'')),el('b',{class:d?'dn':'up'},(d?'−':'+')+r[2]*e[r[0]]))});
+ return el('div',{class:'panel'},el('h3',{style:'margin-top:0'},'آخر جلسة: '+s.date+(s.theme?' · '+s.theme:'')),el('p',{},'نقطة الجلسة: '+Math.max(0,10-ded)+' / 10'),el('ul',{class:'rep'},items))}
+const score=(code,delta,house)=>api('/api/score',{sid,house,code,delta}).then(refresh);
+function scorer(h){const s=S.sessions.find(x=>x.id===sid);if(!s)return el('p',{class:'mute'},'ابدأ جلسة جديدة باش تعطي النقاط.');
+ const e=s.scores[h.k]||{},ded=S.rules.D.reduce((a,r)=>a+(e[r[0]]||0)*r[2],0);
+ const grp=(t,list,sg)=>el('div',{},el('h3',{},t),list.map(r=>el('div',{class:'rule'},el('span',{},r[1]),el('small',{},sg+r[2]),el('button',{'aria-label':'نقص',onclick:()=>score(r[0],-1,h.k)},'−'),el('b',{},String(e[r[0]]||0)),el('button',{'aria-label':'زيد',onclick:()=>score(r[0],1,h.k)},'+'))));
+ return el('div',{class:'panel'},el('h3',{style:'margin-top:0'},'نقطة الجلسة: '+Math.max(0,10-ded)+' / 10'),grp('أ · الخصم من نقطة الجلسة',S.rules.D,'−'),grp('ب · رصيد الروح: المكافآت',S.rules.B,'+'),grp('ج · الإنجاز',S.rules.C,'+'))}
+function sessionBar(){const th=el('input',{placeholder:'موضوع الجلسة','aria-label':'موضوع الجلسة',maxlength:'60'}),
+ sl=el('select',{'aria-label':'الجلسة',onchange:()=>{sid=sl.value;render()}},S.sessions.map(s=>el('option',{value:s.id},s.date+' · '+(s.theme||'بلا موضوع'))));sl.value=sid||'';
+ return el('form',{class:'add',onsubmit:async e=>{e.preventDefault();const r=await api('/api/session',{theme:th.value});sid=r.id;await refresh()}},th,el('button',{},'جلسة جديدة'),S.sessions.length?sl:'')}
+function ids(){return el('details',{class:'panel'},el('summary',{},'بطاقات الدخول (IDs)'),S.ids.map(u=>el('div',{class:'row'},el('span',{},u.name),el('small',{},(S.houses.find(h=>h.k===u.house)||{n:'مشرف'}).n),el('code',{},u.id))))}
+function render(){const adm=S.user.role==='admin',h=S.houses.find(x=>x.k===sel);
+ const out=[el('div',{class:'bar'},el('b',{},S.user.name),el('button',{class:'mini',onclick:async()=>{try{await api('/api/logout',{})}catch(e){}es&&es.close();loginView()}},'خروج'))];
+ if(adm)out.push(el('div',{class:'tabs'},S.houses.map(x=>el('button',{style:'--c:'+x.tab,'aria-pressed':String(x.k===sel),onclick:()=>{sel=x.k;render()}},x.n))),sessionBar());
+ out.push(banner(h),standing(h),adm?scorer(h):report(h),ensureChat());if(adm)out.push(ids());
+ app.replaceChildren(...out)}
+boot();
+</script></body></html>
