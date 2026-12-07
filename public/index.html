@@ -145,6 +145,8 @@ function scorer(h){const s=S.sessions.find(x=>x.id===sid);if(!s)return el('p',{c
 function sessionBar(){const th=el('input',{placeholder:'موضوع الجلسة','aria-label':'موضوع الجلسة',maxlength:'60'}),
  sl=el('select',{'aria-label':'الجلسة',onchange:()=>{sid=sl.value;render()}},S.sessions.map(s=>el('option',{value:s.id},s.date+' · '+(s.theme||'بلا موضوع'))));sl.value=sid||'';
  return el('form',{class:'add',onsubmit:async e=>{e.preventDefault();const r=await api('/api/session',{theme:th.value});sid=r.id;await refresh()}},th,el('button',{},'جلسة جديدة'),S.sessions.length?sl:'')}
+function backupBox(){const msg=el('p',{class:'mute',role:'status'}),inp=el('input',{type:'file',accept:'.json,application/json','aria-label':'ملف النسخة الاحتياطية',onchange:async()=>{const f=inp.files[0];if(!f)return;if(!confirm('غادي نعوضو كل البيانات الحالية بهاد النسخة. نكملو؟'))return;msg.textContent='...';try{const r=await fetch('/api/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'خطأ');S=await api('/api/me');msg.textContent='تم الاسترجاع ✓';render()}catch(x){msg.textContent=x.message}inp.value=''}});
+ return el('details',{class:'panel'},el('summary',{},'نسخة احتياطية'),el('p',{class:'mute'},'نزّل نسخة فيها البروفايلات والصور والشاتات، ورجعها إلا تمسحات البيانات.'),el('p',{},el('a',{href:'/api/backup',download:'',class:'go',style:'display:inline-block;padding:8px 14px;border-radius:8px;text-decoration:none'},'تنزيل نسخة احتياطية')),el('p',{},el('label',{},'استرجاع من ملف ',inp)),msg)}
 function ids(){return el('details',{class:'panel'},el('summary',{},'بطاقات الدخول (IDs)'),S.ids.map(u=>el('div',{class:'row'},el('span',{},u.name),el('small',{},(S.houses.find(h=>h.k===u.house)||{n:'مشرف'}).n),el('code',{},u.id))))}
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const mk=(d,t)=>{const[y,m,da]=d.split('-').map(Number),[hh,mm]=t.split(':').map(Number);return new Date(y,m-1,da,hh,mm)};
@@ -187,7 +189,7 @@ function render(){const adm=S.user.role==='admin',h=S.houses.find(x=>x.k===sel);
  const tabs=el('div',{class:'tabs'},adm?S.houses.map(x=>el('button',{style:'--c:'+x.tab,'aria-pressed':String(x.k===sel),onclick:()=>{sel=x.k;render()}},x.n)):[]);
  const bar=el('div',{class:'bar'},el('b',{class:'who'},pic(S.user.avatar,S.user.name,32),S.user.name),el('button',{class:'mini',onclick:async()=>{try{await api('/api/logout',{})}catch(e){}es&&es.close();loginView()}},'خروج'));
  const out=cm?[nav()]:[bar,nav()];
- if(view==='home'){out.push(schedule());if(adm)out.push(schedAdmin(),tabs);out.push(banner(h),standing(h));if(!adm)out.push(report(h));if(adm)out.push(ids())}
+ if(view==='home'){out.push(schedule());if(adm)out.push(schedAdmin(),tabs);out.push(banner(h),standing(h));if(!adm)out.push(report(h));if(adm)out.push(ids(),backupBox())}
  else if(view==='score'){out.push(tabs,sessionBar(),standing(h),scorer(h))}
  else if(view==='chat'){if(adm)out.push(tabs);out.push(ensureChat())}
  else if(view==='person')out.push(personView());else if(view==='inbox')out.push(inboxView());else if(view==='dm')out.push(dmEnsure());
