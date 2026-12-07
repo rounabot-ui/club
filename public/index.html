@@ -42,6 +42,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 .send,.add{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}.add select{grid-column:1/-1}
 .row{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.row span{flex:1}.row small{color:var(--mute)}
 code{direction:ltr;color:var(--yellow)}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.nav button[aria-pressed=true]{background:var(--yellow);color:#000;font-weight:800;border:0}
+.sess{border-inline-start:6px solid #5ee08a;padding:6px 12px;margin-bottom:8px}.sess b{display:block;font-size:1.2rem}.sess small{color:var(--mute)}.sess p{margin:4px 0 0}
+.sess.move,.sess.extra{border-color:var(--yellow)}.sess.cancel{border-color:#ff7b72}.sess.cancel b{text-decoration:line-through;color:var(--mute)}
+.picks{display:flex;flex-wrap:wrap;gap:6px}.picks button{min-width:44px;font-size:1.3rem}.picks button[aria-pressed=true]{border:2px solid var(--yellow);background:#2a2410}
+textarea{width:100%;min-height:80px;font:inherit;background:#111;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 12px;resize:vertical}textarea:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.person{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}.person .em{font-size:1.6rem}.person p{margin:0;color:var(--mute);font-size:.9rem}
+.tabs:empty{display:none}
+.av{border-radius:50%;object-fit:cover;display:inline-grid;place-items:center;background:#2a2a2a;color:var(--ink);font-weight:800;vertical-align:middle;margin-inline-end:6px;flex:none}.who{display:flex;align-items:center}
 </style></head><body><main>
 <header><img id="logo" src="logo.jpg" alt="نادي الخطابة والتواصل"></header>
 <section id="app"><p class="err mute">كنحملو…</p></section>
@@ -50,19 +58,21 @@ code{direction:ltr;color:var(--yellow)}summary{cursor:pointer;min-height:44px;di
 const app=document.getElementById('app');
 function el(t,p={},...k){const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(a.startsWith('on'))e[a]=v;else e.setAttribute(a,v)}k.flat().forEach(x=>e.append(x));return e}
 async function api(u,o){const r=await fetch(u,o?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}:undefined);const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'خطأ'),{status:r.status});return j}
-let S,sel,sid,es,chatBox,chatList,chatHouse;
-function loginView(msg){document.body.classList.remove('in');chatBox=null;
+let S,sel,sid,es,chatBox,chatList,chatHouse,view='home',unread=0;
+function loginView(msg){document.body.classList.remove('in');chatBox=null;view='home';unread=0;
  const inp=el('input',{id:'id',autocomplete:'off',dir:'ltr',placeholder:'XXXX-XXXX',maxlength:'20'}),err=el('p',{class:'err',role:'alert'},msg||'');
  app.replaceChildren(el('form',{class:'login',onsubmit:async e=>{e.preventDefault();err.textContent='';try{await api('/api/login',{id:inp.value});await boot()}catch(x){err.textContent=x.message}}},el('label',{for:'id'},'دخل الـ ID ديالك'),inp,el('button',{class:'go'},'دخول'),err))}
 async function boot(){try{S=await api('/api/me')}catch(e){return loginView()}
  document.body.classList.add('in');sel=S.user.role==='admin'?S.houses[0].k:S.user.house;sid=S.sessions[0]&&S.sessions[0].id;
- es&&es.close();es=new EventSource('/api/stream');es.onmessage=e=>e.data==='chat'?loadChat():refresh();render()}
-async function refresh(){try{S=await api('/api/me');if(!S.sessions.find(s=>s.id===sid))sid=S.sessions[0]&&S.sessions[0].id;render()}catch(e){}}
+ es&&es.close();es=new EventSource('/api/stream');es.onmessage=e=>{if(e.data==='chat'){if(view==='chat')loadChat();else{unread++;render()}}else refresh()};render()}
+async function refresh(){try{S=await api('/api/me');if(!S.sessions.find(s=>s.id===sid))sid=S.sessions[0]&&S.sessions[0].id;if(view!=='me')render()}catch(e){}}
 function ensureChat(){const h=S.user.role==='admin'?sel:S.user.house;if(chatBox&&chatHouse===h)return chatBox;chatHouse=h;
  chatList=el('div',{class:'msgs',role:'log'});const inp=el('input',{placeholder:'اكتب رسالة…',maxlength:'500','aria-label':'رسالة'});
  chatBox=el('section',{class:'panel'},el('h3',{style:'margin-top:0'},'الشات'),chatList,el('form',{class:'send',onsubmit:async e=>{e.preventDefault();const t=inp.value.trim();if(!t)return;inp.value='';try{await api('/api/chat',{house:h,text:t});loadChat()}catch(x){inp.value=t}}},inp,el('button',{},'إرسال')));loadChat();return chatBox}
 async function loadChat(){if(!chatList)return;try{const m=await api('/api/chat?house='+chatHouse);
- chatList.replaceChildren(...m.map(x=>el('div',{class:'m'+(x.name===S.user.name?' mine':'')},el('small',{class:x.role==='admin'?'adm':''},x.name+' · '+new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),el('span',{},x.text))));chatList.scrollTop=chatList.scrollHeight}catch(e){}}
+ chatList.replaceChildren(...m.map(x=>el('div',{class:'m'+(x.name===S.user.name?' mine':'')},el('small',{class:x.role==='admin'?'adm':''},pic(avId(x.name,x.role),x.name,22),x.name+' · '+new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),el('span',{},x.text))));chatList.scrollTop=chatList.scrollHeight}catch(e){}}
+const avId=(n,r)=>n===S.user.name?S.user.avatar:r==='admin'?S.adminAvatar:(S.people.find(p=>p.name===n&&p.house===chatHouse)||{}).avatar;
+function pic(id,name,z){return id?el('img',{class:'av',src:'/a/'+id+'.jpg',alt:'',width:z,height:z}):el('span',{class:'av',style:`width:${z}px;height:${z}px;font-size:${Math.round(z*.5)}px`},(name||'?').trim()[0])}
 const stat=(l,v)=>el('div',{},el('small',{},l),el('b',{},String(v)));
 function banner(h){return el('div',{class:'banner',style:`--bg:${h.bg};--fg:${h.fg};--ac:${h.ac}`},el('div',{class:'code'},h.code),el('small',{},'بيت'),el('h2',{},h.n),
  el('div',{class:'lead'},el('div',{},el('small',{},'الرئيس'),h.pres),el('div',{},el('small',{},'النائب'),h.vice)),el('p',{class:'mem'},h.m.join(' · ')),el('small',{},'تأسس في '+h.founded))}
@@ -81,10 +91,46 @@ function sessionBar(){const th=el('input',{placeholder:'موضوع الجلسة'
  sl=el('select',{'aria-label':'الجلسة',onchange:()=>{sid=sl.value;render()}},S.sessions.map(s=>el('option',{value:s.id},s.date+' · '+(s.theme||'بلا موضوع'))));sl.value=sid||'';
  return el('form',{class:'add',onsubmit:async e=>{e.preventDefault();const r=await api('/api/session',{theme:th.value});sid=r.id;await refresh()}},th,el('button',{},'جلسة جديدة'),S.sessions.length?sl:'')}
 function ids(){return el('details',{class:'panel'},el('summary',{},'بطاقات الدخول (IDs)'),S.ids.map(u=>el('div',{class:'row'},el('span',{},u.name),el('small',{},(S.houses.find(h=>h.k===u.house)||{n:'مشرف'}).n),el('code',{},u.id))))}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const mk=(d,t)=>{const[y,m,da]=d.split('-').map(Number),[hh,mm]=t.split(':').map(Number);return new Date(y,m-1,da,hh,mm)};
+const fd=d=>d.toLocaleDateString('ar-MA',{weekday:'long',day:'numeric',month:'long'}),ft=d=>(d.getHours()%12||12)+':'+String(d.getMinutes()).padStart(2,'0')+(d.getHours()>=12?' مساءً':' صباحاً');
+function nextOfficial(){const now=new Date(),[hh,mm]=S.official.time.split(':').map(Number),d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),hh,mm);
+ d.setDate(d.getDate()+((S.official.day-d.getDay()+7)%7));if(d.getTime()+2*36e5<now.getTime())d.setDate(d.getDate()+7);return d}
+function plan(){const o=nextOfficial(),k=ymd(o),ch=S.changes,cancel=ch.find(c=>c.type==='cancel'&&c.date===k),move=ch.find(c=>c.type==='move'&&c.from===k);
+ let main={when:o,state:'ok',note:''};if(cancel)main={when:o,state:'cancel',note:cancel.note};else if(move)main={when:mk(move.date,move.time),state:'move',note:move.note,old:o};
+ const extras=ch.filter(c=>c.type==='extra').map(c=>({...c,when:mk(c.date,c.time)})).filter(c=>c.when.getTime()+2*36e5>Date.now());return{main,extras}}
+function schedule(){const{main,extras}=plan(),w=main.when,lab={ok:'',move:'تغيّر الموعد',cancel:'ملغاة'}[main.state];
+ return el('div',{class:'panel'},el('div',{class:'sess '+main.state},el('small',{},'الحصة الرسمية هاد الأسبوع'+(lab?' · '+lab:'')),
+  el('b',{},main.state==='cancel'?'ما كايناش حصة هاد السبت':fd(w)+' · '+ft(w)),
+  main.state==='move'?el('small',{},'كانت: '+fd(main.old)+' · '+ft(main.old)):'',main.note?el('p',{},main.note):''),
+  extras.map(c=>el('div',{class:'sess extra'},el('small',{},'حصة إضافية'),el('b',{},fd(c.when)+' · '+ft(c.when)),c.note?el('p',{},c.note):'')))}
+function schedAdmin(){const err=el('p',{class:'err',role:'alert'}),ty=el('select',{'aria-label':'نوع التغيير'},[['extra','حصة إضافية'],['move','نقل الحصة الرسمية'],['cancel','إلغاء الحصة الرسمية']].map(([v,t])=>el('option',{value:v},t))),
+ dt=el('input',{type:'date','aria-label':'التاريخ'}),tm=el('input',{type:'time',value:'16:00','aria-label':'الساعة'}),nt=el('input',{placeholder:'ملاحظة (القاعة، السبب…)',maxlength:'100','aria-label':'ملاحظة'}),
+ lab={extra:'حصة إضافية',move:'نقل',cancel:'إلغاء'};
+ return el('details',{class:'panel'},el('summary',{},'تدبير مواعيد الحصص'),el('form',{class:'add',onsubmit:async e=>{e.preventDefault();err.textContent='';const o=ymd(nextOfficial());
+  try{await api('/api/schedule',{type:ty.value,date:ty.value==='cancel'?o:dt.value,time:tm.value,from:o,note:nt.value});nt.value='';await refresh()}catch(x){err.textContent=x.message}}},ty,dt,tm,nt,el('button',{},'نشر للأعضاء')),
+  el('small',{class:'mute'},'النقل والإلغاء كيهمو الحصة الرسمية الجاية.'),err,S.changes.map(c=>el('div',{class:'row'},el('span',{},lab[c.type]+' · '+c.date+(c.time?' '+c.time:'')+(c.note?' · '+c.note:'')),el('button',{class:'mini',onclick:async()=>{await api('/api/schedule/del',{id:c.id});await refresh()}},'حذف')))) }
+const RL={pres:'الرئيس',vice:'النائب',member:''};
+async function shrink(f){const bm=await createImageBitmap(f),s=Math.min(bm.width,bm.height),c=document.createElement('canvas');c.width=c.height=256;
+ c.getContext('2d').drawImage(bm,(bm.width-s)/2,(bm.height-s)/2,s,s,0,0,256,256);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+function profileView(){const adm=S.user.role==='admin',msg=el('p',{class:'mute',role:'status'}),
+ bio=el('textarea',{maxlength:'140','aria-label':'نبذة',placeholder:'نبذة قصيرة عليك (اختياري)'},S.user.bio),
+ file=el('input',{type:'file',accept:'image/*',style:'display:none','aria-label':'اختر صورة'});
+ file.onchange=async()=>{const f=file.files[0];if(!f)return;msg.textContent='كنرفعو الصورة…';
+  try{const b=await shrink(f),r=await fetch('/api/avatar',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:b});if(!r.ok)throw new Error((await r.json()).error);S=await api('/api/me');render()}catch(x){msg.textContent=x.message||'ما قدرناش نرفعو الصورة'}};
+ const hs=adm?sel:S.user.house,mates=S.people.filter(p=>p.house===hs&&p.name!==S.user.name);
+ return el('div',{},el('div',{class:'panel',style:'text-align:center'},pic(S.user.avatar,S.user.name,96),el('h2',{style:'margin:8px 0'},S.user.name),file,
+   el('div',{class:'add',style:'grid-template-columns:1fr 1fr'},el('button',{type:'button',class:'go',onclick:()=>file.click()},S.user.avatar?'بدل الصورة':'زيد صورة'),
+    S.user.avatar?el('button',{type:'button',onclick:async()=>{await api('/api/avatar/del',{});S=await api('/api/me');render()}},'حذف الصورة'):''),msg),
+  el('form',{class:'panel',onsubmit:async e=>{e.preventDefault();try{await api('/api/profile',{bio:bio.value});S.user.bio=bio.value;msg.textContent='تحفظات النبذة ✓'}catch(x){msg.textContent=x.message}}},el('h3',{style:'margin-top:0'},'نبذة'),bio,el('button',{class:'go',style:'width:100%;margin-top:10px'},'حفظ النبذة')),
+  el('div',{class:'panel'},el('h3',{style:'margin-top:0'},'أعضاء '+(S.houses.find(x=>x.k===hs)||{n:''}).n),mates.map(p=>el('div',{class:'person'},pic(p.avatar,p.name,44),el('div',{},el('b',{},p.name+(RL[p.role]?' · '+RL[p.role]:'')),p.bio?el('p',{},p.bio):'')))))}
+function nav(){return el('nav',{class:'nav'},[['home','الرئيسية'],['chat','الشات'+(unread?' ('+unread+')':'')],['me','ملفي']].map(([k,t])=>el('button',{'aria-pressed':String(view===k),onclick:()=>{view=k;if(k==='chat')unread=0;render()}},t)))}
 function render(){const adm=S.user.role==='admin',h=S.houses.find(x=>x.k===sel);
- const out=[el('div',{class:'bar'},el('b',{},S.user.name),el('button',{class:'mini',onclick:async()=>{try{await api('/api/logout',{})}catch(e){}es&&es.close();loginView()}},'خروج'))];
- if(adm)out.push(el('div',{class:'tabs'},S.houses.map(x=>el('button',{style:'--c:'+x.tab,'aria-pressed':String(x.k===sel),onclick:()=>{sel=x.k;render()}},x.n))),sessionBar());
- out.push(banner(h),standing(h),adm?scorer(h):report(h),ensureChat());if(adm)out.push(ids());
+ const tabs=el('div',{class:'tabs'},adm?S.houses.map(x=>el('button',{style:'--c:'+x.tab,'aria-pressed':String(x.k===sel),onclick:()=>{sel=x.k;render()}},x.n)):[]);
+ const out=[el('div',{class:'bar'},el('b',{class:'who'},pic(S.user.avatar,S.user.name,32),S.user.name),el('button',{class:'mini',onclick:async()=>{try{await api('/api/logout',{})}catch(e){}es&&es.close();loginView()}},'خروج')),nav()];
+ if(view==='home'){out.push(schedule());if(adm)out.push(schedAdmin(),tabs,sessionBar());out.push(banner(h),standing(h),adm?scorer(h):report(h));if(adm)out.push(ids())}
+ else if(view==='chat'){if(adm)out.push(tabs);out.push(ensureChat())}
+ else out.push(profileView());
  app.replaceChildren(...out)}
 boot();
 </script></body></html>
