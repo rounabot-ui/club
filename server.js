@@ -29,6 +29,9 @@ try{db=JSON.parse(fs.readFileSync(F,'utf8'))}catch{seed()}
 // ID المشرف كيتطبق فكل تشغيل، حتى لو كانت البيانات مصاوبة من قبل
 {const a=db.users.find(u=>u.role==='admin');if(a&&a.id!==ADMIN){a.id=ADMIN;db.tokens={};save()}}
 db.schedule=db.schedule||{changes:[]};
+Object.values(db.chats).forEach(a=>a.forEach(m=>{if(!m.id)m.id=crypto.randomBytes(6).toString('hex')}));
+db.users.forEach(u=>{if(!u.uid)u.uid=crypto.randomBytes(5).toString('hex')});db.friends=db.friends||[];db.dms=db.dms||{};save();
+const REACTS=['😂','❤️','👍','😥','😡'];
 const OFFICIAL={day:6,time:'16:00'};// الحصة الرسمية: كل سبت 4 مساءً
 
 
@@ -40,6 +43,7 @@ function stand(k){let e=0,r=0,d=0,n=0;
  return{n,esprit:e,reussite:r,disc:+disc.toFixed(1),counted,total:e+counted}}
 
 const clients=new Set(),hits={};
+const pushTo=(uids,type)=>{for(const c of clients)if(uids.includes(c.u.uid))c.res.write('data: '+type+'\n\n')};
 const push=(house,type)=>{for(const c of clients)if(!house||c.u.role==='admin'||c.u.house===house)c.res.write('data: '+type+'\n\n')};
 setInterval(()=>clients.forEach(c=>c.res.write(':\n\n')),25000);
 const send=(res,code,o)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o))};
@@ -47,10 +51,10 @@ const body=req=>new Promise(r=>{let s='';req.on('data',c=>{s+=c;if(s.length>1000
 const auth=req=>{const t=(req.headers.cookie||'').match(/(?:^|; )t=([a-f0-9]+)/),id=t&&db.tokens[t[1]];return id?db.users.find(u=>u.id===id):null};
 const me=u=>{const adm=u.role==='admin',hs=adm?db.houses:db.houses.filter(h=>h.k===u.house);
  const ss=adm?db.sessions:db.sessions.map(s=>({...s,scores:{[u.house]:s.scores[u.house]}}));
- return{user:{name:u.name,role:u.role,house:u.house,bio:u.bio||'',avatar:u.avatar||''},adminAvatar:(db.users.find(x=>x.role==='admin')||{}).avatar||'',official:OFFICIAL,changes:db.schedule.changes,people:db.users.filter(x=>x.role!=='admin'&&(adm||x.house===u.house)).map(x=>({name:x.name,house:x.house,role:x.role,bio:x.bio||'',avatar:x.avatar||''})),rules:RULES,houses:hs.map(h=>({...h,st:stand(h.k)})),sessions:ss.slice(-30).reverse(),ids:adm?db.users.map(({name,house,id})=>({name,house,id})):undefined}};
+ return{user:{name:u.name,role:u.role,house:u.house,bio:u.bio||'',avatar:u.avatar||'',uid:u.uid},adminAvatar:(db.users.find(x=>x.role==='admin')||{}).avatar||'',official:OFFICIAL,changes:db.schedule.changes,friends:adm?[]:db.friends.filter(f=>f.from===u.uid||f.to===u.uid).map(f=>({id:f.id,other:f.from===u.uid?f.to:f.from,status:f.status,dir:f.from===u.uid?'out':'in'})),people:db.users.filter(x=>x.role!=='admin'&&(adm||x.house===u.house)).map(x=>({name:x.name,house:x.house,role:x.role,bio:x.bio||'',avatar:x.avatar||'',uid:x.uid})),rules:RULES,houses:hs.map(h=>({...h,st:stand(h.k)})),sessions:ss.slice(-30).reverse(),ids:adm?db.users.map(({name,house,id})=>({name,house,id})):undefined}};
 const raw=(req,max)=>new Promise((ok,no)=>{const a=[];let n=0;req.on('data',c=>{n+=c.length;if(n>max){no(new Error('big'));req.destroy()}else a.push(c)});req.on('end',()=>ok(Buffer.concat(a)))});
 const AVD=path.join(DIR,'avatars');
-const MIME={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg'};
+const MIME={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json'};
 
 http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://x'),p=url.pathname,post=req.method==='POST';
@@ -58,7 +62,7 @@ http.createServer(async(req,res)=>{try{
  if(am){if(!auth(req)){res.writeHead(401);return res.end()}const fp=path.join(AVD,am[1]+'.jpg');if(!fs.existsSync(fp)){res.writeHead(404);return res.end()}
   res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=31536000, immutable'});return res.end(fs.readFileSync(fp))}
  if(!p.startsWith('/api/')){const f=p==='/'?'index.html':p.slice(1),fp=path.join(__dirname,'public',f);
-  if(/^[\w.-]+$/.test(f)&&fs.existsSync(fp)){res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream'});return res.end(fs.readFileSync(fp))}
+  if(/^[\w.-]+$/.test(f)&&fs.existsSync(fp)){res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});return res.end(fs.readFileSync(fp))}
   res.writeHead(404);return res.end()}
  if(p==='/api/login'&&post){
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
@@ -79,13 +83,34 @@ http.createServer(async(req,res)=>{try{
   if(!db.chats[k])return send(res,404,{error:'بيت غير موجود'});
   if(!post)return send(res,200,db.chats[k].slice(-100));
   const text=String(b.text||'').trim().slice(0,500);if(!text)return send(res,400,{error:'رسالة فارغة'});
-  const a=db.chats[k];a.push({name:u.name,role:u.role,text,at:Date.now()});if(a.length>300)a.shift();save();push(k,'chat');return send(res,200,{ok:1})}
+  const a=db.chats[k];const rm=b.reply&&a.find(x=>x.id===b.reply);a.push({id:crypto.randomBytes(6).toString('hex'),name:u.name,role:u.role,text,at:Date.now(),re:rm?{id:rm.id,name:rm.name,text:rm.text.slice(0,80)}:undefined});if(a.length>300)a.shift();save();push(k,'chat');return send(res,200,{ok:1})}
+ if(p==='/api/react'&&post){const b=await body(req),k=adm?b.house:u.house,a=db.chats[k],m=a&&a.find(x=>x.id===b.mid);
+  if(!m||!REACTS.includes(b.emoji))return send(res,400,{error:'طلب غير صالح'});
+  m.react=m.react||{};const had=(m.react[b.emoji]||[]).includes(u.name);
+  for(const e in m.react){m.react[e]=m.react[e].filter(n=>n!==u.name);if(!m.react[e].length)delete m.react[e]}
+  if(!had)(m.react[b.emoji]=m.react[b.emoji]||[]).push(u.name);
+  save();push(k,'chat');return send(res,200,{ok:1})}
  if(p==='/api/profile'&&post){const b=await body(req);u.bio=String(b.bio||'').trim().slice(0,140);save();push(u.house,'score');return send(res,200,{ok:1})}
  if(p==='/api/avatar'&&post){let b;try{b=await raw(req,150000)}catch{return send(res,413,{error:'الصورة كبيرة بزاف'})}
   if(b.length<100||b[0]!==0xFF||b[1]!==0xD8||b[2]!==0xFF)return send(res,400,{error:'صورة غير صالحة'});
   fs.mkdirSync(AVD,{recursive:true});const id=crypto.randomBytes(8).toString('hex');fs.writeFileSync(path.join(AVD,id+'.jpg'),b);
   if(u.avatar)fs.rmSync(path.join(AVD,u.avatar+'.jpg'),{force:true});u.avatar=id;save();push('','score');return send(res,200,{ok:1})}
  if(p==='/api/avatar/del'&&post){if(u.avatar)fs.rmSync(path.join(AVD,u.avatar+'.jpg'),{force:true});u.avatar='';save();push('','score');return send(res,200,{ok:1})}
+ if(p.startsWith('/api/friend')||p==='/api/dm'){
+  if(adm)return send(res,403,{error:'غير متاح للمشرف'});
+  const b=post?await body(req):{},rel=o=>db.friends.find(f=>(f.from===u.uid&&f.to===o)||(f.from===o&&f.to===u.uid));
+  if(p==='/api/friend'&&post){const t=db.users.find(v=>v.uid===b.to&&v.role!=='admin');if(!t||t.uid===u.uid||t.house!==u.house)return send(res,400,{error:'ما نقدروش نصيفطو الطلب'});
+   const r=rel(t.uid);if(r){if(r.status==='pending'&&r.to===u.uid)r.status='accepted';else return send(res,400,{error:'الطلب موجود من قبل'})}
+   else db.friends.push({id:crypto.randomBytes(5).toString('hex'),from:u.uid,to:t.uid,status:'pending',at:Date.now()});
+   save();pushTo([u.uid,t.uid],'friends');return send(res,200,{ok:1})}
+  if(p==='/api/friend/answer'&&post){const r=db.friends.find(f=>f.id===b.id&&f.to===u.uid&&f.status==='pending');if(!r)return send(res,400,{error:'طلب غير موجود'});
+   if(b.accept)r.status='accepted';else db.friends=db.friends.filter(f=>f!==r);save();pushTo([r.from,r.to],'friends');return send(res,200,{ok:1})}
+  if(p==='/api/friend/del'&&post){const r=rel(b.uid);if(!r)return send(res,400,{error:'ما كايناش صداقة'});db.friends=db.friends.filter(f=>f!==r);save();pushTo([r.from,r.to],'friends');return send(res,200,{ok:1})}
+  if(p==='/api/dm'){const o=post?b.with:url.searchParams.get('with'),r=rel(o);if(!r||r.status!=='accepted')return send(res,403,{error:'خاصكم تكونو أصدقاء'});
+   const k=[u.uid,o].sort().join('_'),a=db.dms[k]=db.dms[k]||[];if(!post)return send(res,200,a.slice(-100));
+   const text=String(b.text||'').trim().slice(0,500);if(!text)return send(res,400,{error:'رسالة فارغة'});
+   a.push({id:crypto.randomBytes(6).toString('hex'),from:u.uid,text,at:Date.now()});if(a.length>300)a.shift();save();pushTo([u.uid,o],'dm');return send(res,200,{ok:1})}
+ }
  if(!adm)return send(res,403,{error:'للمشرف فقط'});
  if(p==='/api/schedule'&&post){const b=await body(req),t=b.type,d=String(b.date||''),tm=String(b.time||''),D=/^\d{4}-\d{2}-\d{2}$/;
   if(!['extra','move','cancel'].includes(t)||!D.test(d)||(t!=='cancel'&&!/^\d{2}:\d{2}$/.test(tm))||(t==='move'&&!D.test(String(b.from||''))))return send(res,400,{error:'معلومات ناقصة'});
